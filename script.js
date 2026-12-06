@@ -4,13 +4,15 @@
 
 /*
  * Contact form delivery.
- * GitHub Pages is static, so by default the form opens the visitor's email
- * client with the message pre-filled. To receive submissions directly instead,
- * create a free form at https://formspree.io and paste its endpoint here, e.g.
- * 'https://formspree.io/f/abcdwxyz'.
+ * The site is static, so submissions are relayed by FormSubmit (free, no account)
+ * to CONTACT_EMAIL. The very first submission sends an "Activate form" email to
+ * that inbox; click it once and every later message is delivered.
+ * After activation FormSubmit shows a random alias; you can replace the address
+ * in FORM_ENDPOINT with it to keep the email out of the page source.
+ * Set FORM_ENDPOINT to '' to fall back to opening the visitor's email app (mailto).
  */
-const FORM_ENDPOINT = '';
 const CONTACT_EMAIL = 'contact@pradeepn.in';
+const FORM_ENDPOINT = `https://formsubmit.co/ajax/${CONTACT_EMAIL}`;
 
 const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = (sel, ctx = document) => ctx.querySelector(sel);
@@ -336,9 +338,16 @@ function initContactForm() {
             const res = await fetch(FORM_ENDPOINT, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-                body: JSON.stringify(data),
+                body: JSON.stringify({
+                    ...data,
+                    _subject: `pradeepn.in: ${data.subject}`,
+                    _replyto: data.email,
+                    _template: 'table',
+                    _captcha: 'false',
+                }),
             });
-            if (!res.ok) throw new Error('Request failed');
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok || json.success === false || json.success === 'false') throw new Error(json.message || 'Request failed');
             form.reset();
             setStatus("Thanks! Your message has been sent — I'll get back to you soon.", 'success');
         } catch (err) {
